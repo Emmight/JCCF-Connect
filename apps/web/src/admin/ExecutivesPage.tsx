@@ -100,7 +100,7 @@ const emptyForm: FormState = {
 };
 
 const inputClass =
-  "w-full rounded-xl border border-[#e5eae6] bg-white px-4 py-3 text-sm outline-none transition focus:border-[#087443] focus:ring-2 focus:ring-[#087443]/15";
+  "w-full rounded-xl border border-[#dfe8e1] bg-white px-4 py-3 text-sm text-[#17251d] outline-none transition placeholder:text-gray-400 hover:border-[#bfd5c5] focus:border-[#087443] focus:ring-4 focus:ring-[#087443]/[0.08]";
 
 /* -------------------------------------------------------------------------- */
 /*  Cloudinary                                                                 */
@@ -775,9 +775,12 @@ export default function ExecutivesPage() {
   ];
 
   return (
-    <div className="space-y-6">
-      {/* Heading */}
-      <section className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+    <div className="space-y-7">
+      {/* Page heading */}
+      <section className="relative overflow-hidden rounded-3xl border border-[#dcebe0] bg-gradient-to-br from-white via-[#f7fbf8] to-[#eaf5ee] p-5 shadow-sm sm:p-7">
+        <div className="pointer-events-none absolute -right-12 -top-16 h-56 w-56 rounded-full border-[28px] border-[#087443]/[0.045]" />
+        <div className="pointer-events-none absolute -bottom-24 right-28 h-48 w-48 rounded-full bg-[#087443]/[0.04] blur-2xl" />
+        <div className="relative flex flex-col justify-between gap-5 sm:flex-row sm:items-center">
         <div>
           <p className="mb-1.5 text-xs font-semibold tracking-wide text-[#087443]">
             Content management
@@ -788,7 +791,7 @@ export default function ExecutivesPage() {
           </p>
         </div>
 
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <button
             type="button"
             onClick={exportCsv}
@@ -809,6 +812,7 @@ export default function ExecutivesPage() {
             Add executive
           </button>
         </div>
+        </div>
       </section>
 
       {/* Summary (click to filter) */}
@@ -822,17 +826,22 @@ export default function ExecutivesPage() {
               type="button"
               onClick={() => setStatusFilter(item.filter)}
               aria-pressed={active}
-              className={`rounded-2xl border bg-white p-5 text-left transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#087443] ${
-                active ? "border-[#087443] shadow-sm" : "border-[#e8eee9] hover:border-[#b8d6c2]"
+              className={`group rounded-2xl border bg-white p-5 text-left shadow-[0_2px_12px_rgba(20,60,35,0.025)] transition duration-200 hover:-translate-y-0.5 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#087443] ${
+                active ? "border-[#087443] ring-1 ring-[#087443]/10 shadow-sm" : "border-[#e8eee9] hover:border-[#b8d6c2]"
               }`}
             >
               <div className="flex items-center justify-between">
                 <p className="text-sm text-gray-500">{item.label}</p>
-                <span className="rounded-xl bg-[#edf6f0] p-2.5 text-[#087443]">
+                <span className="rounded-xl bg-[#edf6f0] p-2.5 text-[#087443] transition group-hover:bg-[#087443] group-hover:text-white">
                   <Icon size={19} />
                 </span>
               </div>
-              <p className="mt-3 text-3xl font-bold text-[#17251d]">{loading ? "–" : item.value}</p>
+              <div className="mt-3 flex items-end justify-between">
+                <p className="text-3xl font-bold tracking-tight text-[#17251d]">{loading ? "–" : item.value}</p>
+                <span className={`text-[11px] font-semibold ${active ? "text-[#087443]" : "text-gray-400"}`}>
+                  {active ? "Viewing" : "View"}
+                </span>
+              </div>
             </button>
           );
         })}
@@ -865,11 +874,17 @@ export default function ExecutivesPage() {
       )}
 
       {/* Directory */}
-      <section className="overflow-hidden rounded-2xl border border-[#e8eee9] bg-white">
-        <div className="flex flex-col gap-4 border-b border-[#edf0ed] p-5 sm:p-6">
-          <div>
-            <h2 className="font-semibold text-[#17251d]">Executive directory</h2>
-            <p className="mt-1 text-xs text-gray-400">View and manage all executive profiles.</p>
+      <section className="overflow-hidden rounded-3xl border border-[#e5ece7] bg-white shadow-[0_8px_30px_rgba(20,60,35,0.035)]">
+        <div className="border-b border-[#edf2ee] bg-[#fcfdfc] p-5 sm:p-6">
+          <div className="mb-5 flex flex-col justify-between gap-2 sm:flex-row sm:items-end">
+            <div>
+              <div className="flex items-center gap-2">
+                <span className="h-2 w-2 rounded-full bg-[#087443]" />
+                <h2 className="font-semibold tracking-tight text-[#17251d]">Executive directory</h2>
+              </div>
+              <p className="mt-1 text-xs text-gray-500">Browse, search and manage fellowship leadership profiles.</p>
+            </div>
+            <p className="text-xs font-medium text-[#087443]">{filteredExecutives.length} displayed</p>
           </div>
 
           <div className="flex flex-col gap-3 lg:flex-row">
@@ -881,10 +896,20 @@ export default function ExecutivesPage() {
               <input
                 value={search}
                 onChange={(event) => setSearch(event.target.value)}
-                placeholder="Search name, position, email or administration"
+                placeholder="Search by name, role, email or administration"
                 aria-label="Search executives"
-                className={`${inputClass} py-2.5 pl-10`}
+                className={`${inputClass} py-2.5 pl-10 pr-10`}
               />
+              {search && (
+                <button
+                  type="button"
+                  onClick={() => setSearch("")}
+                  aria-label="Clear search"
+                  className="absolute right-3 top-1/2 -translate-y-1/2 rounded-md p-1 text-gray-400 transition hover:bg-[#edf6f0] hover:text-[#087443]"
+                >
+                  <X size={15} />
+                </button>
+              )}
             </div>
 
             <SelectBox
@@ -946,7 +971,7 @@ export default function ExecutivesPage() {
             {filteredExecutives.map((executive) => (
               <article
                 key={executive.id}
-                className="flex flex-col rounded-2xl border border-[#e8eee9] p-4 transition hover:border-[#b8d6c2] hover:shadow-sm"
+                className="group flex flex-col rounded-2xl border border-[#e8eee9] bg-white p-4 transition duration-200 hover:-translate-y-0.5 hover:border-[#a9cdb4] hover:shadow-[0_12px_28px_rgba(8,116,67,0.08)] sm:p-5"
               >
                 <div className="flex items-start justify-between gap-3">
                   <div className="flex min-w-0 items-center gap-3">
@@ -1018,8 +1043,13 @@ export default function ExecutivesPage() {
           </div>
         )}
 
-        <div className="border-t border-[#edf0ed] px-5 py-4 text-xs text-gray-400">
-          Showing {filteredExecutives.length} of {executives.length} executives
+        <div className="flex flex-col gap-2 border-t border-[#edf0ed] bg-[#fcfdfc] px-5 py-4 text-xs text-gray-500 sm:flex-row sm:items-center sm:justify-between">
+          <span>Showing <strong className="font-semibold text-[#17251d]">{filteredExecutives.length}</strong> of <strong className="font-semibold text-[#17251d]">{executives.length}</strong> executives</span>
+          {filtersActive && (
+            <button type="button" onClick={clearFilters} className="w-fit font-semibold text-[#087443] transition hover:text-[#063d29]">
+              Clear all filters
+            </button>
+          )}
         </div>
       </section>
 
