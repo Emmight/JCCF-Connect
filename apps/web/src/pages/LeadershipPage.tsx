@@ -1,11 +1,11 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowDown,
   ArrowRight,
   CalendarDays,
-  ChevronDown,
+  ChevronLeft,
   ChevronRight,
-  Crown,
+  Search,
   Users,
   X,
 } from "lucide-react";
@@ -46,6 +46,7 @@ type Executive = {
 /* -------------------------------------------------------------------------- */
 
 const serif = "font-['Playfair_Display',Georgia,serif]";
+const container = "mx-auto max-w-6xl px-6 sm:px-8";
 
 const focusRing =
   "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F7D94A] focus-visible:ring-offset-2 focus-visible:ring-offset-[#063D29]";
@@ -69,6 +70,17 @@ function formatDate(value: string | null) {
     year: "numeric",
     timeZone: "UTC",
   }).format(date);
+}
+
+function period(administration: Administration) {
+  if (!administration.startDate) return "Dates not set";
+  return `${formatDate(administration.startDate)} – ${
+    administration.endDate ? formatDate(administration.endDate) : "Present"
+  }`;
+}
+
+function plural(count: number) {
+  return `${count} ${count === 1 ? "executive" : "executives"}`;
 }
 
 /**
@@ -96,11 +108,9 @@ function SectionLabel({
 }) {
   return (
     <div className="mb-4 flex items-center gap-3">
+      <span className={`h-px w-8 ${light ? "bg-[#F7D94A]" : "bg-[#087443]"}`} />
       <span
-        className={`h-[2px] w-8 rounded-full ${light ? "bg-[#F7D94A]" : "bg-[#087443]"}`}
-      />
-      <span
-        className={`text-xs font-semibold uppercase tracking-[0.2em] ${light ? "text-[#F7D94A]" : "text-[#087443]"}`}
+        className={`text-[13px] font-medium tracking-wide ${light ? "text-[#F7D94A]" : "text-[#087443]"}`}
       >
         {children}
       </span>
@@ -135,7 +145,7 @@ function LeaderPhoto({
 
   return (
     <div
-      className={`${className} flex items-center justify-center bg-gradient-to-br from-[#087443] to-[#063D29] ${serif} ${initialsSize} font-semibold text-[#F7D94A]`}
+      className={`${className} flex items-center justify-center bg-gradient-to-br from-[#087443] to-[#063D29] ${serif} ${initialsSize} font-medium text-[#F7D94A]`}
       aria-label={executive.fullName}
     >
       {initials(executive.fullName)}
@@ -144,32 +154,49 @@ function LeaderPhoto({
 }
 
 /* -------------------------------------------------------------------------- */
-/*  Executive detail dialog                                                    */
+/*  Executive detail dialog (previous / next, arrow keys, focus return)        */
 /* -------------------------------------------------------------------------- */
 
 function ExecutiveDialog({
-  executive,
+  executives,
+  index,
+  onChange,
   onClose,
 }: {
-  executive: Executive;
+  executives: Executive[];
+  index: number;
+  onChange: (index: number) => void;
   onClose: () => void;
 }) {
+  const executive = executives[index];
+  const closeRef = useRef<HTMLButtonElement>(null);
+  const hasPrev = index > 0;
+  const hasNext = index < executives.length - 1;
+
+  useEffect(() => {
+    const trigger = document.activeElement as HTMLElement | null;
+    closeRef.current?.focus();
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      trigger?.focus?.();
+    };
+  }, []);
+
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.key === "Escape") onClose();
+      if (event.key === "ArrowLeft" && hasPrev) onChange(index - 1);
+      if (event.key === "ArrowRight" && hasNext) onChange(index + 1);
     };
     document.addEventListener("keydown", onKey);
-    const previous = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    return () => {
-      document.removeEventListener("keydown", onKey);
-      document.body.style.overflow = previous;
-    };
-  }, [onClose]);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [index, hasPrev, hasNext, onChange, onClose]);
 
   return (
     <div
-      className="fixed inset-0 z-[100] flex items-end justify-center bg-[#042D20]/80 p-0 backdrop-blur-sm sm:items-center sm:p-6"
+      className="fixed inset-0 z-[100] flex items-end justify-center bg-[#042D20]/80 backdrop-blur-sm sm:items-center sm:p-6"
       onClick={onClose}
     >
       <div
@@ -177,44 +204,71 @@ function ExecutiveDialog({
         aria-modal="true"
         aria-label={executive.fullName}
         onClick={(event) => event.stopPropagation()}
-        className="relative grid max-h-[92vh] w-full max-w-4xl overflow-hidden rounded-t-[28px] bg-white shadow-2xl sm:rounded-[28px] md:grid-cols-[0.9fr_1.1fr]"
+        className="relative grid max-h-[92vh] w-full max-w-3xl overflow-hidden rounded-t-2xl bg-white shadow-2xl sm:rounded-2xl md:grid-cols-[0.85fr_1.15fr]"
       >
         <button
+          ref={closeRef}
           type="button"
           onClick={onClose}
           aria-label="Close"
-          className="absolute right-4 top-4 z-10 flex h-10 w-10 items-center justify-center rounded-full bg-white/90 text-[#173A26] shadow transition hover:bg-[#F7D94A] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#087443]"
+          className="absolute right-3 top-3 z-10 flex h-9 w-9 items-center justify-center rounded-full bg-white/90 text-[#173A26] shadow transition hover:bg-[#F7D94A] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#087443]"
         >
-          <X size={18} />
+          <X size={17} />
         </button>
 
         <LeaderPhoto
           executive={executive}
-          className="h-72 w-full md:h-full md:min-h-[460px]"
-          initialsSize="text-7xl"
+          className="h-60 w-full md:h-full md:min-h-[420px]"
+          initialsSize="text-6xl"
         />
 
-        <div className="overflow-y-auto p-8 sm:p-10">
-          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#087443]">
+        <div className="flex flex-col overflow-y-auto p-7 sm:p-9">
+          <p className="text-sm font-medium text-[#087443]">
             {executive.position}
           </p>
-          <h3 className={`${serif} mt-3 text-3xl font-semibold text-[#173A26]`}>
+          <h3 className={`${serif} mt-2 text-2xl font-medium text-[#173A26] sm:text-3xl`}>
             {executive.fullName}
           </h3>
-          <p className="mt-2 text-sm text-slate-500">
+          <p className="mt-1.5 text-sm text-slate-500">
             {executive.administrationName}
           </p>
 
-          <div className="my-6 h-[2px] w-12 rounded-full bg-[#E44732]" />
+          <div className="my-5 h-0.5 w-10 rounded-full bg-[#E44732]" />
 
-          {executive.biography ? (
-            <p className="whitespace-pre-line text-sm leading-7 text-slate-600">
-              {executive.biography}
-            </p>
-          ) : (
-            <p className="text-sm leading-7 text-slate-500">
-              A full biography has not been published yet.
-            </p>
+          <div className="flex-1">
+            {executive.biography ? (
+              <p className="whitespace-pre-line text-sm leading-7 text-slate-600">
+                {executive.biography}
+              </p>
+            ) : (
+              <p className="text-sm leading-7 text-slate-500">
+                A full biography has not been published yet.
+              </p>
+            )}
+          </div>
+
+          {executives.length > 1 && (
+            <div className="mt-7 flex items-center justify-between border-t border-[#EEF2EE] pt-4">
+              <button
+                type="button"
+                disabled={!hasPrev}
+                onClick={() => onChange(index - 1)}
+                className="inline-flex items-center gap-1 text-sm font-semibold text-[#087443] transition hover:text-[#E44732] disabled:cursor-not-allowed disabled:text-slate-300"
+              >
+                <ChevronLeft size={16} /> Previous
+              </button>
+              <span className="text-xs text-slate-400">
+                {index + 1} of {executives.length}
+              </span>
+              <button
+                type="button"
+                disabled={!hasNext}
+                onClick={() => onChange(index + 1)}
+                className="inline-flex items-center gap-1 text-sm font-semibold text-[#087443] transition hover:text-[#E44732] disabled:cursor-not-allowed disabled:text-slate-300"
+              >
+                Next <ChevronRight size={16} />
+              </button>
+            </div>
           )}
         </div>
       </div>
@@ -231,10 +285,18 @@ function LeadershipPage() {
   const [executives, setExecutives] = useState<Executive[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
-  const [selected, setSelected] = useState<Executive | null>(null);
+  const [retryKey, setRetryKey] = useState(0);
+
+  const [adminSlug, setAdminSlug] = useState(
+    () => new URLSearchParams(window.location.search).get("admin") ?? "",
+  );
+  const [search, setSearch] = useState("");
+  const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
 
   useEffect(() => {
     let active = true;
+    setLoading(true);
+    setLoadError("");
     Promise.all([
       apiRequest<{ success: boolean; data: Administration[] }>("/administrations"),
       apiRequest<{ success: boolean; data: Executive[] }>("/executives"),
@@ -255,40 +317,74 @@ function LeadershipPage() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [retryKey]);
+
+  // Current first, then upcoming, then past (newest first)
+  const orderedAdministrations = useMemo(() => {
+    const rank = { current: 0, upcoming: 1, past: 2 } as const;
+    return [...administrations].sort((a, b) => {
+      if (rank[a.status] !== rank[b.status]) return rank[a.status] - rank[b.status];
+      return (b.startDate ?? "").localeCompare(a.startDate ?? "");
+    });
+  }, [administrations]);
 
   const currentAdministration =
     administrations.find((administration) => administration.status === "current") ?? null;
-  const pastAdministrations = administrations.filter(
-    (administration) => administration.status === "past",
-  );
 
-  const currentExecutives = useMemo(
-    () =>
-      executives.filter(
-        (executive) => executive.administrationId === currentAdministration?.id,
-      ),
-    [executives, currentAdministration?.id],
-  );
+  const activeAdministration =
+    orderedAdministrations.find((administration) => administration.slug === adminSlug) ??
+    currentAdministration ??
+    orderedAdministrations[0] ??
+    null;
 
-  const executivesByAdministration = useMemo(() => {
-    const map = new Map<number, Executive[]>();
+  const countsByAdministration = useMemo(() => {
+    const map = new Map<number, number>();
     for (const executive of executives) {
-      const list = map.get(executive.administrationId) ?? [];
-      list.push(executive);
-      map.set(executive.administrationId, list);
+      map.set(executive.administrationId, (map.get(executive.administrationId) ?? 0) + 1);
     }
     return map;
   }, [executives]);
 
-  const tenure = currentAdministration?.startDate
-    ? `${formatDate(currentAdministration.startDate)} – ${
-        currentAdministration.endDate ? formatDate(currentAdministration.endDate) : "Present"
-      }`
-    : "Dates not set";
+  const team = useMemo(
+    () =>
+      executives.filter(
+        (executive) => executive.administrationId === activeAdministration?.id,
+      ),
+    [executives, activeAdministration?.id],
+  );
+
+  const visibleTeam = useMemo(() => {
+    const needle = search.trim().toLowerCase();
+    if (!needle) return team;
+    return team.filter((executive) =>
+      `${executive.fullName} ${executive.position}`.toLowerCase().includes(needle),
+    );
+  }, [team, search]);
+
+  const pastCount = administrations.filter((a) => a.status === "past").length;
+  const currentCount = currentAdministration
+    ? (countsByAdministration.get(currentAdministration.id) ?? 0)
+    : 0;
+
+  const chooseAdministration = useCallback((slug: string) => {
+    setAdminSlug(slug);
+    setSearch("");
+    setSelectedIndex(null);
+    const params = new URLSearchParams(window.location.search);
+    params.set("admin", slug);
+    window.history.replaceState(
+      null,
+      "",
+      `${window.location.pathname}?${params.toString()}${window.location.hash}`,
+    );
+  }, []);
+
+  const closeDialog = useCallback(() => setSelectedIndex(null), []);
+
+  const isCurrent = activeAdministration?.status === "current";
 
   return (
-    <main className="min-h-screen bg-[#FAFBF9] text-[#17251D]">
+    <main className="min-h-screen bg-[#FAFBF9] text-[#17251D] antialiased">
       <PageMeta
         title="Leadership | JCCF Unioffa"
         description="Meet current JCCF University of Offa leaders and explore the fellowship's administration archive."
@@ -299,15 +395,14 @@ function LeadershipPage() {
       {/* ------------------------------------------------------------------ */}
       {/* Hero                                                                */}
       {/* ------------------------------------------------------------------ */}
-      <section className="relative overflow-hidden bg-[#063D29] px-5 py-24 text-white sm:px-8 lg:px-10 lg:py-32">
-        <div className="absolute -right-32 -top-40 h-[500px] w-[500px] rounded-full border border-white/10" />
-        <div className="absolute -right-16 -top-24 h-[350px] w-[350px] rounded-full border border-[#F7D94A]/20" />
-        <div className="absolute bottom-0 left-0 h-1.5 w-full bg-gradient-to-r from-[#087443] via-[#F7D94A] to-[#E44732]" />
+      <section className="relative overflow-hidden bg-[#063D29] py-16 text-white sm:py-20">
+        <div className="absolute -right-32 -top-40 h-[420px] w-[420px] rounded-full border border-white/10" />
+        <div className="absolute -right-16 -top-24 h-[290px] w-[290px] rounded-full border border-[#F7D94A]/15" />
 
-        <div className="relative mx-auto max-w-7xl">
+        <div className={`${container} relative`}>
           <nav
             aria-label="Breadcrumb"
-            className="flex items-center gap-2 text-xs font-semibold text-white/55"
+            className="flex items-center gap-2 text-sm text-white/60"
           >
             <a href="/" className="transition hover:text-white">
               Home
@@ -318,314 +413,272 @@ function LeadershipPage() {
             </span>
           </nav>
 
-          <div className="mt-12 max-w-3xl">
-            <div className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-4 py-2 text-xs font-semibold uppercase tracking-[0.16em]">
+          <div className="mt-10 max-w-2xl">
+            <p className="mb-5 flex items-center gap-2 text-sm font-medium text-white/80">
               <Users size={15} className="text-[#F7D94A]" />
               Our leadership
-            </div>
+            </p>
 
             <h1
-              className={`${serif} mt-7 text-5xl font-semibold leading-[1.08] tracking-tight sm:text-6xl lg:text-7xl`}
+              className={`${serif} text-4xl font-medium leading-[1.12] tracking-tight sm:text-5xl lg:text-[3.25rem]`}
             >
-              People called{" "}
-              <span className="italic text-[#F7D94A]">to serve.</span>
+              People called <span className="italic text-[#F7D94A]">to serve.</span>
             </h1>
 
-            <p className="mt-7 max-w-2xl text-base leading-8 text-white/70 sm:text-lg">
+            <p className="mt-5 max-w-xl text-base leading-7 text-white/70">
               Meet the people entrusted with serving the JCCF University of Offa
               community, and explore the administrations that have shaped our
               fellowship's journey.
             </p>
           </div>
 
-          <div className="mt-10 flex flex-col gap-4 sm:flex-row sm:items-center">
+          <div className="mt-8 flex flex-col gap-3 sm:flex-row">
             <a
-              href="#current-administration"
-              className={`inline-flex items-center justify-center gap-3 rounded-full bg-[#F7D94A] px-7 py-4 text-sm font-bold text-[#173A26] transition hover:bg-white ${focusRing}`}
+              href="#directory"
+              className={`inline-flex items-center justify-center gap-2 rounded-full bg-[#F7D94A] px-6 py-3 text-sm font-semibold text-[#173A26] transition hover:bg-white ${focusRing}`}
             >
-              Meet the current team <ArrowDown size={17} />
+              Meet the team <ArrowDown size={16} />
             </a>
-            <a
-              href="#archives"
-              className={`inline-flex items-center justify-center gap-3 rounded-full border border-white/40 px-7 py-4 text-sm font-semibold text-white transition hover:bg-white/10 ${focusRing}`}
-            >
-              Browse past administrations
-            </a>
+            {pastCount > 0 && (
+              <a
+                href="#directory"
+                onClick={() => {
+                  const past = orderedAdministrations.find((a) => a.status === "past");
+                  if (past) chooseAdministration(past.slug);
+                }}
+                className={`inline-flex items-center justify-center rounded-full border border-white/35 px-6 py-3 text-sm font-medium text-white transition hover:bg-white/10 ${focusRing}`}
+              >
+                Browse past administrations
+              </a>
+            )}
           </div>
+        </div>
 
-          {!loading && !loadError && (
-            <dl className="mt-14 flex flex-wrap gap-x-12 gap-y-5 border-t border-white/20 pt-7">
-              <div>
-                <dt className="text-[10px] font-semibold uppercase tracking-[0.18em] text-white/50">
-                  Serving now
-                </dt>
-                <dd className="mt-1.5 font-semibold text-white">
-                  {currentExecutives.length}{" "}
-                  {currentExecutives.length === 1 ? "executive" : "executives"}
+        {!loading && !loadError && (
+          <dl className={`${container} relative mt-12 grid gap-x-10 gap-y-3 border-t border-white/10 pt-5 text-sm sm:grid-cols-3`}>
+            <div className="flex items-baseline gap-3">
+              <dt className="text-white/50">Serving now</dt>
+              <dd className="font-medium text-white">{plural(currentCount)}</dd>
+            </div>
+            <div className="flex items-baseline gap-3">
+              <dt className="text-white/50">Past</dt>
+              <dd className="font-medium text-white">{pastCount} on record</dd>
+            </div>
+            {currentAdministration && (
+              <div className="flex items-baseline gap-3">
+                <dt className="text-white/50">Current tenure</dt>
+                <dd className="font-medium text-[#F7D94A]">
+                  {currentAdministration.name}
                 </dd>
               </div>
+            )}
+          </dl>
+        )}
+
+        <div className="absolute bottom-0 left-0 h-1 w-full bg-gradient-to-r from-[#087443] via-[#F7D94A] to-[#E44732]" />
+      </section>
+
+      {/* ------------------------------------------------------------------ */}
+      {/* Directory                                                           */}
+      {/* ------------------------------------------------------------------ */}
+      <section id="directory" className="scroll-mt-24 py-14 sm:py-20">
+        <div className={container}>
+          <SectionLabel>Administrations</SectionLabel>
+          <h2
+            className={`${serif} text-3xl font-medium tracking-tight text-[#173A26] sm:text-4xl`}
+          >
+            Every administration leaves a legacy.
+          </h2>
+
+          {loadError && (
+            <div role="alert" className="mt-8 rounded-xl border border-red-200 bg-red-50 p-5 text-sm text-red-800">
+              {loadError}
+              <button
+                type="button"
+                onClick={() => setRetryKey((value) => value + 1)}
+                className="ml-3 font-semibold underline underline-offset-4"
+              >
+                Try again
+              </button>
+            </div>
+          )}
+
+          {/* Administration switcher */}
+          {!loadError && (
+            <div
+              role="tablist"
+              aria-label="Administrations"
+              className="-mx-1 mt-8 flex gap-2 overflow-x-auto px-1 pb-2"
+            >
+              {loading
+                ? [0, 1, 2].map((n) => (
+                    <div
+                      key={n}
+                      aria-hidden="true"
+                      className="h-10 w-32 shrink-0 animate-pulse rounded-full bg-[#E4EFE6]"
+                    />
+                  ))
+                : orderedAdministrations.map((administration) => {
+                    const selected = administration.id === activeAdministration?.id;
+                    return (
+                      <button
+                        key={administration.id}
+                        type="button"
+                        role="tab"
+                        aria-selected={selected}
+                        onClick={() => chooseAdministration(administration.slug)}
+                        className={`inline-flex shrink-0 items-center gap-2 rounded-full border px-4 py-2 text-sm font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#087443] ${
+                          selected
+                            ? "border-[#063D29] bg-[#063D29] text-white"
+                            : "border-[#DDE6DF] bg-white text-[#647168] hover:border-[#B7D9C2]"
+                        }`}
+                      >
+                        {administration.status === "current" && (
+                          <span className="h-1.5 w-1.5 rounded-full bg-[#F7D94A]" />
+                        )}
+                        {administration.name}
+                      </button>
+                    );
+                  })}
+            </div>
+          )}
+
+          {/* Selected administration summary */}
+          {!loading && !loadError && activeAdministration && (
+            <div className="mt-6 grid gap-6 rounded-2xl bg-[#063D29] p-7 text-white sm:p-9 md:grid-cols-[1.4fr_0.6fr] md:items-end">
               <div>
-                <dt className="text-[10px] font-semibold uppercase tracking-[0.18em] text-white/50">
-                  Past administrations
-                </dt>
-                <dd className="mt-1.5 font-semibold text-white">
-                  {pastAdministrations.length} on record
-                </dd>
+                <p className="flex items-center gap-2 text-sm font-medium text-[#F7D94A]">
+                  {isCurrent && <span className="h-2 w-2 rounded-full bg-[#F7D94A]" />}
+                  {isCurrent
+                    ? "Current administration"
+                    : activeAdministration.status === "upcoming"
+                      ? "Upcoming administration"
+                      : "Past administration"}
+                </p>
+                <h3 className={`${serif} mt-2 text-3xl font-medium sm:text-4xl`}>
+                  {activeAdministration.name}
+                </h3>
+                <p className="mt-3 max-w-lg text-sm leading-7 text-white/65">
+                  {activeAdministration.description ??
+                    "Details about this administration have not been published yet."}
+                </p>
               </div>
-              {currentAdministration && (
+
+              <div className="space-y-2 border-white/15 text-sm md:border-l md:pl-8">
+                <p className="flex items-center gap-2 text-white/80">
+                  <CalendarDays size={15} className="text-[#F7D94A]" />
+                  {period(activeAdministration)}
+                </p>
+                <p className="text-white/55">
+                  {team.length
+                    ? `${plural(team.length)} on record`
+                    : "No executives published"}
+                </p>
+              </div>
+            </div>
+          )}
+
+          {/* Executives */}
+          {!loading && !loadError && activeAdministration && (
+            <div className="mt-12">
+              <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
                 <div>
-                  <dt className="text-[10px] font-semibold uppercase tracking-[0.18em] text-white/50">
-                    Current tenure
-                  </dt>
-                  <dd className="mt-1.5 font-semibold text-[#F7D94A]">
-                    {currentAdministration.name}
-                  </dd>
+                  <h3 className={`${serif} text-2xl font-medium text-[#173A26] sm:text-3xl`}>
+                    Meet the executives
+                  </h3>
+                  <p className="mt-1.5 text-sm text-slate-500">
+                    Select a card to read the full profile.
+                  </p>
+                </div>
+
+                {team.length > 4 && (
+                  <div className="relative w-full sm:max-w-xs">
+                    <Search
+                      size={16}
+                      className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400"
+                    />
+                    <input
+                      type="search"
+                      value={search}
+                      onChange={(event) => setSearch(event.target.value)}
+                      placeholder="Search by name or position"
+                      aria-label="Search executives"
+                      className="w-full rounded-full border border-[#DDE6DF] bg-white py-2.5 pl-10 pr-4 text-sm text-[#173A26] placeholder:text-slate-400 focus:border-[#087443] focus:outline-none focus:ring-2 focus:ring-[#087443]/20"
+                    />
+                  </div>
+                )}
+              </div>
+
+              {visibleTeam.length ? (
+                <div
+                  aria-live="polite"
+                  className="mt-7 grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-4"
+                >
+                  {visibleTeam.map((executive, index) => (
+                    <button
+                      key={executive.id}
+                      type="button"
+                      onClick={() => setSelectedIndex(index)}
+                      className="group relative overflow-hidden rounded-2xl bg-[#063D29] text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#087443] focus-visible:ring-offset-2"
+                    >
+                      <LeaderPhoto
+                        executive={executive}
+                        className="aspect-[4/5] w-full transition duration-500 motion-safe:group-hover:scale-[1.03]"
+                        initialsSize="text-5xl"
+                      />
+                      <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#042D20] via-[#042D20]/15 to-transparent" />
+                      <div className="absolute inset-x-0 bottom-0 p-4">
+                        <p className="text-xs font-medium text-[#F7D94A]">
+                          {executive.position}
+                        </p>
+                        <h4 className={`${serif} mt-1 text-lg font-medium leading-snug text-white`}>
+                          {executive.fullName}
+                        </h4>
+                      </div>
+                    </button>
+                  ))}
+                </div>
+              ) : (
+                <div className="mt-8 rounded-xl border border-dashed border-[#DFE9E1] bg-white p-8 text-sm text-slate-500">
+                  {team.length === 0 ? (
+                    "No executives have been published for this administration."
+                  ) : (
+                    <>
+                      No executives match "{search}".{" "}
+                      <button
+                        type="button"
+                        onClick={() => setSearch("")}
+                        className="font-semibold text-[#087443] underline underline-offset-4"
+                      >
+                        Clear search
+                      </button>
+                    </>
+                  )}
                 </div>
               )}
-            </dl>
+            </div>
           )}
-        </div>
-      </section>
 
-      {/* ------------------------------------------------------------------ */}
-      {/* Current administration                                              */}
-      {/* ------------------------------------------------------------------ */}
-      <section
-        id="current-administration"
-        className="scroll-mt-24 px-5 py-20 sm:px-8 lg:px-10 lg:py-28"
-      >
-        <div className="mx-auto max-w-7xl">
-          <div className="flex flex-col justify-between gap-6 md:flex-row md:items-end">
-            <div>
-              <SectionLabel>Current administration</SectionLabel>
-              <h2
-                className={`${serif} text-4xl font-semibold tracking-tight text-[#173A26] sm:text-5xl`}
-              >
-                {currentAdministration?.name ?? "Current administration not published"}
-              </h2>
-              <p className="mt-4 max-w-xl leading-7 text-slate-500">
-                The team currently serving the Joint Christian Campus
-                Fellowship, University of Offa Chapter.
-              </p>
-            </div>
+          {/* Empty: nothing published at all */}
+          {!loading && !loadError && administrations.length === 0 && (
+            <p className="mt-8 rounded-xl border border-dashed border-[#DFE9E1] bg-white p-8 text-sm text-slate-500">
+              No administration records have been published yet.
+            </p>
+          )}
 
-            {currentAdministration && (
-              <div className="inline-flex items-center gap-2 self-start rounded-full border border-[#CFE5D5] bg-[#EAF5EE] px-4 py-2.5 text-xs font-bold text-[#087443] md:self-auto">
-                <span className="h-2 w-2 rounded-full bg-[#087443]" />
-                Current tenure
-              </div>
-            )}
-          </div>
-
-          <div className="mt-10 grid gap-5 md:grid-cols-[1.3fr_0.7fr]">
-            <div className="relative overflow-hidden rounded-[28px] bg-[#063D29] p-8 text-white sm:p-10">
-              <div className="absolute -right-16 -top-16 h-64 w-64 rounded-full border border-white/10" />
-              <div className="relative">
-                <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#F7D94A] text-[#173A26]">
-                  <Crown size={23} />
-                </div>
-                <p className="mt-8 text-xs font-semibold uppercase tracking-[0.2em] text-white/45">
-                  Administration theme
-                </p>
-                <h3
-                  className={`${serif} mt-3 text-4xl font-semibold text-[#F7D94A] sm:text-5xl`}
-                >
-                  {currentAdministration?.name ?? "Administration details pending"}
-                </h3>
-                <p className="mt-5 max-w-lg text-sm leading-7 text-white/65">
-                  {currentAdministration?.description ??
-                    "Details about the current administration will appear here once they are confirmed."}
-                </p>
-              </div>
-            </div>
-
-            <div className="flex flex-col justify-between rounded-[28px] border border-[#E5ECE6] bg-white p-8">
-              <div>
-                <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#EAF5EE] text-[#087443]">
-                  <CalendarDays size={22} />
-                </div>
-                <p className="mt-7 text-xs font-semibold uppercase tracking-[0.17em] text-slate-400">
-                  Tenure period
-                </p>
-                <p className="mt-3 text-xl font-bold text-[#173A26]">{tenure}</p>
-              </div>
-              <p className="mt-8 text-sm leading-6 text-slate-500">
-                {currentAdministration
-                  ? `${currentExecutives.length} ${currentExecutives.length === 1 ? "executive" : "executives"} currently serving.`
-                  : "Official tenure dates have not been published."}
-              </p>
-            </div>
-          </div>
-
-          {/* Executive directory */}
-          <div className="mt-20">
-            <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-              <div>
-                <SectionLabel>The people behind the service</SectionLabel>
-                <h3 className={`${serif} text-3xl font-semibold text-[#173A26] sm:text-4xl`}>
-                  Meet the executives
-                </h3>
-              </div>
-              <p className="max-w-sm text-sm leading-6 text-slate-500">
-                Select any card to read the full profile.
-              </p>
-            </div>
-
-            {loadError && (
-              <p role="alert" className="mt-5 text-sm text-red-700">
-                {loadError}
-              </p>
-            )}
-
-            {loading ? (
-              <div className="mt-9 grid gap-5 sm:grid-cols-2 lg:grid-cols-4" aria-hidden="true">
-                {[0, 1, 2, 3].map((n) => (
-                  <div
-                    key={n}
-                    className="aspect-[4/5] animate-pulse rounded-[22px] bg-[#E4EFE6]"
-                  />
-                ))}
-              </div>
-            ) : currentExecutives.length ? (
-              <div className="mt-9 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
-                {currentExecutives.map((executive) => (
-                  <button
-                    key={executive.id}
-                    type="button"
-                    onClick={() => setSelected(executive)}
-                    className="group relative overflow-hidden rounded-[22px] bg-[#063D29] text-left shadow-sm transition duration-300 hover:-translate-y-1 hover:shadow-xl hover:shadow-[#075B35]/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#087443] focus-visible:ring-offset-2"
-                  >
-                    <LeaderPhoto
-                      executive={executive}
-                      className="aspect-[4/5] w-full transition duration-500 group-hover:scale-[1.03]"
-                      initialsSize="text-6xl"
-                    />
-
-                    <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#042D20] via-[#042D20]/20 to-transparent" />
-
-                    <div className="absolute inset-x-0 bottom-0 p-5">
-                      <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#F7D94A]">
-                        {executive.position}
-                      </p>
-                      <h4 className={`${serif} mt-1.5 text-xl font-semibold leading-snug text-white`}>
-                        {executive.fullName}
-                      </h4>
-                      <span className="mt-3 inline-flex items-center gap-1.5 text-xs font-semibold text-white/70 transition group-hover:text-white">
-                        View profile <ArrowRight size={14} />
-                      </span>
-                    </div>
-                  </button>
-                ))}
-              </div>
-            ) : (
-              <p className="mt-8 rounded-xl border border-dashed border-[#DFE9E1] bg-white p-8 text-sm text-slate-500">
-                No current executives have been published.
-              </p>
-            )}
-          </div>
-        </div>
-      </section>
-
-      {/* ------------------------------------------------------------------ */}
-      {/* Past administrations                                                */}
-      {/* ------------------------------------------------------------------ */}
-      <section
-        id="archives"
-        className="scroll-mt-24 bg-[#F0F5F1] px-5 py-20 sm:px-8 lg:px-10 lg:py-28"
-      >
-        <div className="mx-auto max-w-7xl">
-          <div className="max-w-2xl">
-            <SectionLabel>Our history</SectionLabel>
-            <h2
-              className={`${serif} text-4xl font-semibold tracking-tight text-[#173A26] sm:text-5xl`}
+          {/* Loading skeleton */}
+          {loading && (
+            <div
+              className="mt-8 grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-4"
+              aria-hidden="true"
             >
-              Every administration leaves a legacy.
-            </h2>
-            <p className="mt-5 leading-8 text-slate-500">
-              JCCF is bigger than any single tenure. This archive preserves the
-              people, leadership and contributions of previous administrations.
-            </p>
-          </div>
-
-          {pastAdministrations.length ? (
-            <div className="mt-12 grid items-start gap-5 md:grid-cols-2">
-              {pastAdministrations.map((administration) => {
-                const team = executivesByAdministration.get(administration.id) ?? [];
-                const period = administration.startDate
-                  ? `${formatDate(administration.startDate)}${
-                      administration.endDate ? ` – ${formatDate(administration.endDate)}` : ""
-                    }`
-                  : "Dates not set";
-
-                return (
-                  <details
-                    key={administration.id}
-                    className="group rounded-2xl border border-[#DFE9E1] bg-white open:border-[#B7D9C2] open:shadow-lg open:shadow-[#075B35]/[0.05]"
-                  >
-                    <summary className="flex cursor-pointer list-none items-start gap-4 p-6 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#087443] [&::-webkit-details-marker]:hidden">
-                      <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-[#EAF5EE] text-[#087443]">
-                        <CalendarDays size={22} />
-                      </div>
-                      <div className="min-w-0 flex-1">
-                        <h3 className="text-lg font-bold text-[#173A26]">
-                          {administration.name}
-                        </h3>
-                        <p className="mt-1 text-sm text-slate-500">{period}</p>
-                        <p className="mt-1 text-xs font-semibold text-[#087443]">
-                          {team.length
-                            ? `${team.length} ${team.length === 1 ? "executive" : "executives"} on record`
-                            : "No executives published"}
-                        </p>
-                      </div>
-                      <ChevronDown
-                        size={20}
-                        className="mt-1 shrink-0 text-[#087443] transition-transform group-open:rotate-180"
-                      />
-                    </summary>
-
-                    <div className="border-t border-[#EEF2EE] px-6 pb-6 pt-5">
-                      {administration.description && (
-                        <p className="mb-5 text-sm leading-7 text-slate-500">
-                          {administration.description}
-                        </p>
-                      )}
-
-                      {team.length > 0 && (
-                        <ul className="space-y-1">
-                          {team.map((executive) => (
-                            <li key={executive.id}>
-                              <button
-                                type="button"
-                                onClick={() => setSelected(executive)}
-                                className="flex w-full items-center gap-4 rounded-xl p-2.5 text-left transition hover:bg-[#F0F5F1] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#087443]"
-                              >
-                                <LeaderPhoto
-                                  executive={executive}
-                                  className="h-12 w-12 shrink-0 rounded-full"
-                                  initialsSize="text-base"
-                                />
-                                <span className="min-w-0">
-                                  <span className="block truncate text-sm font-bold text-[#173A26]">
-                                    {executive.fullName}
-                                  </span>
-                                  <span className="block truncate text-xs text-slate-500">
-                                    {executive.position}
-                                  </span>
-                                </span>
-                              </button>
-                            </li>
-                          ))}
-                        </ul>
-                      )}
-                    </div>
-                  </details>
-                );
-              })}
+              {[0, 1, 2, 3].map((n) => (
+                <div
+                  key={n}
+                  className="aspect-[4/5] animate-pulse rounded-2xl bg-[#E4EFE6]"
+                />
+              ))}
             </div>
-          ) : (
-            <p className="mt-10 rounded-xl border border-dashed border-[#DFE9E1] bg-white p-8 text-sm text-slate-500">
-              No previous administration records have been published.
-            </p>
           )}
         </div>
       </section>
@@ -633,16 +686,14 @@ function LeadershipPage() {
       {/* ------------------------------------------------------------------ */}
       {/* CTA                                                                 */}
       {/* ------------------------------------------------------------------ */}
-      <section className="px-5 py-20 sm:px-8 lg:px-10">
-        <div className="mx-auto flex max-w-7xl flex-col items-start justify-between gap-8 rounded-[28px] bg-[#063D29] p-8 text-white sm:p-12 lg:flex-row lg:items-center">
+      <section className="px-6 pb-20 sm:px-8">
+        <div className="mx-auto flex max-w-6xl flex-col items-start justify-between gap-6 rounded-2xl bg-[#063D29] px-8 py-10 text-white sm:px-12 lg:flex-row lg:items-center">
           <div>
-            <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[#F7D94A]">
-              JCCF Connect
-            </p>
-            <h2 className={`${serif} mt-4 max-w-2xl text-3xl font-semibold sm:text-4xl`}>
+            <p className="text-sm font-medium text-[#F7D94A]">JCCF Connect</p>
+            <h2 className={`${serif} mt-2 max-w-xl text-2xl font-medium sm:text-3xl`}>
               Be part of the fellowship story.
             </h2>
-            <p className="mt-3 max-w-xl text-sm leading-7 text-white/65">
+            <p className="mt-3 max-w-lg text-sm leading-7 text-white/65">
               Discover our community, activities and opportunities to serve
               alongside the people on this page.
             </p>
@@ -650,17 +701,22 @@ function LeadershipPage() {
 
           <a
             href="/programmes"
-            className={`inline-flex shrink-0 items-center gap-3 rounded-full bg-[#F7D94A] px-7 py-4 text-sm font-bold text-[#173A26] transition hover:bg-white ${focusRing}`}
+            className={`inline-flex shrink-0 items-center gap-2 rounded-full bg-[#F7D94A] px-6 py-3 text-sm font-semibold text-[#173A26] transition hover:bg-white ${focusRing}`}
           >
-            Explore JCCF <ArrowRight size={17} />
+            Explore JCCF <ArrowRight size={16} />
           </a>
         </div>
       </section>
 
       <Footer />
 
-      {selected && (
-        <ExecutiveDialog executive={selected} onClose={() => setSelected(null)} />
+      {selectedIndex !== null && visibleTeam[selectedIndex] && (
+        <ExecutiveDialog
+          executives={visibleTeam}
+          index={selectedIndex}
+          onChange={setSelectedIndex}
+          onClose={closeDialog}
+        />
       )}
     </main>
   );

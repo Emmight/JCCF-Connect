@@ -8,6 +8,8 @@ import Footer from "./components/Footer";
 import SiteBanner from "./components/SiteBanner";
 import PageMeta from "./components/PageMeta";
 
+import { PracticePage } from "./pages/PracticePage";
+
 import HomePage from "./pages/HomePage";
 import AboutPage from "./pages/AboutPage";
 import ProgrammesPage from "./pages/ProgrammesPage";
@@ -67,6 +69,8 @@ export default function App() {
           <Route path="/media" element={<MediaPage />} />
           <Route path="/birthdays" element={<BirthdaysPage />} />
 
+          <Route path="/practice" element={<PracticePage />} />
+          
           {/* Admin login */}
           <Route path="/admin/login" element={<AdminLoginPage />} />
 
