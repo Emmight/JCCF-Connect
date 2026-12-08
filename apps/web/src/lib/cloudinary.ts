@@ -40,13 +40,24 @@ export function validateImageFile(file: File): string | null {
   return null;
 }
 
+export type UploadedImage = {
+  /** Public https delivery URL. */
+  url: string;
+  /** Cloudinary public id, e.g. "jccf/executives/abc123". */
+  publicId: string;
+  bytes: number;
+  /** "jpg", "png" or "webp". */
+  format: string;
+  mimeType: string;
+};
+
 export function uploadImage(
   file: File,
   options: { onProgress?: (percent: number) => void; folder?: string } = {},
 ) {
   const request = new XMLHttpRequest();
 
-  const promise = new Promise<string>((resolve, reject) => {
+  const promise = new Promise<UploadedImage>((resolve, reject) => {
     const body = new FormData();
     body.append("file", file);
     body.append("upload_preset", UPLOAD_PRESET as string);
@@ -65,7 +76,14 @@ export function uploadImage(
       try {
         const response = JSON.parse(request.responseText);
         if (request.status >= 200 && request.status < 300 && response.secure_url) {
-          resolve(response.secure_url as string);
+          const format = String(response.format ?? "").toLowerCase();
+          resolve({
+            url: response.secure_url as string,
+            publicId: String(response.public_id ?? ""),
+            bytes: Number(response.bytes ?? file.size),
+            format,
+            mimeType: `image/${format === "jpg" ? "jpeg" : format}`,
+          });
         } else {
           reject(new Error(response?.error?.message ?? "Upload failed. Please try again."));
         }

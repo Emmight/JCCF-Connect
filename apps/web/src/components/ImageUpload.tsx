@@ -8,12 +8,15 @@ import {
   optimizeImage,
   uploadImage,
   validateImageFile,
+  type UploadedImage,
 } from "../lib/cloudinary";
 
 type ImageUploadProps = {
   /** Current image URL ("" when there is none). */
   value: string;
   onChange: (url: string) => void;
+  /** Called after a successful upload with the full details (public id, size, type). */
+  onUploaded?: (image: UploadedImage) => void;
   /** Lets the parent form disable Save while a file is still uploading. */
   onBusyChange?: (busy: boolean) => void;
   label?: string;
@@ -71,6 +74,7 @@ function Preview({
 export default function ImageUpload({
   value,
   onChange,
+  onUploaded,
   onBusyChange,
   label = "Image",
   alt = "Preview",
@@ -104,7 +108,9 @@ export default function ImageUpload({
     onBusyChange?.(true);
 
     try {
-      onChange(await upload.promise);
+      const uploaded = await upload.promise;
+      onChange(uploaded.url);
+      onUploaded?.(uploaded);
     } catch (uploadError) {
       if (!(uploadError instanceof DOMException && uploadError.name === "AbortError")) {
         setError(uploadError instanceof Error ? uploadError.message : "Upload failed.");

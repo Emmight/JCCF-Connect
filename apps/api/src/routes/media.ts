@@ -85,55 +85,74 @@ router.get(
   }
 );
 
+
+const CLOUDINARY_CLOUD_NAME = process.env.CLOUDINARY_CLOUD_NAME;
+
+const cloudinaryAssetSchema = z.object({
+  title: z.string().trim().min(2).max(200),
+  category: z.enum(["flyer", "image", "logo", "other"]).default("image"),
+  fileUrl: z.string().url().max(1000),
+  publicId: z.string().trim().min(1).max(500),
+  mimeType: z.enum(["image/jpeg", "image/png", "image/webp"]),
+  fileSize: z.number().int().nonnegative().max(10 * 1024 * 1024).default(0),
+});
+
 router.post(
-  "/upload",
+  "/cloudinary",
   authenticateToken,
   authorizeRoles("super_admin", "admin", "media_team"),
-  receiveImage,
   async (req, res) => {
-    const file = req.file;
-    if (!file) {
-      res.status(400).json({ success: false, message: "Select an image to upload." });
+    if (!CLOUDINARY_CLOUD_NAME) {
+      res.status(500).json({ success: false, message: "Cloudinary is not configured on the server." });
       return;
     }
 
-    const detectedType = await inspectImage(file.buffer);
-    if (!detectedType) {
-      res.status(400).json({ success: false, message: "Image content must be a valid JPEG, PNG, or WebP file." });
+    const parsed = cloudinaryAssetSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({
+        success: false,
+        message: "Invalid media details.",
+        errors: parsed.error.flatten(),
+      });
+      return;
+    }
+    const data = parsed.data;
+
+    const allowedPrefix = `https://res.cloudinary.com/${CLOUDINARY_CLOUD_NAME}/image/upload/`;
+    if (!data.fileUrl.startsWith(allowedPrefix) || !data.fileUrl.includes(data.publicId)) {
+      res.status(400).json({ success: false, message: "That image is not from the fellowship's media storage." });
       return;
     }
 
-    const metadata = z.object({
-      title: z.string().trim().min(2).max(200),
-      category: z.enum(["flyer", "image", "logo", "other"]).default("image"),
-    }).safeParse(req.body);
-    if (!metadata.success) {
-      res.status(400).json({ success: false, message: "Invalid media details.", errors: metadata.error.flatten() });
-      return;
-    }
-
-    const storageKey = `${randomUUID()}.${detectedType.extension}`;
-    const filePath = path.join(storageRoot, storageKey);
     try {
-      await mkdir(storageRoot, { recursive: true });
-      await writeFile(filePath, file.buffer, { flag: "wx", mode: 0o600 });
-      const [asset] = await db.insert(mediaAssets).values({
-        title: metadata.data.title,
-        category: metadata.data.category,
-        status: "draft",
-        visibility: "private",
-        fileUrl: `/api/media/${storageKey}`,
-        storageKey,
-        mimeType: detectedType.mime,
-        fileSize: file.size,
-        uploadedBy: req.user?.id,
-        updatedAt: new Date(),
-      }).returning();
-      res.status(201).json({ success: true, message: "Image uploaded as a private draft.", data: asset });
+      const [asset] = await db
+        .insert(mediaAssets)
+        .values({
+          title: data.title,
+          category: data.category,
+          status: "draft",
+          visibility: "private",
+          fileUrl: data.fileUrl,
+          // The prefix lets delete/serve code tell Cloudinary files from local ones.
+          storageKey: `cloudinary:${data.publicId}`,
+          mimeType: data.mimeType,
+          fileSize: data.fileSize,
+          uploadedBy: req.user?.id,
+          updatedAt: new Date(),
+        })
+        .returning();
+
+      res.status(201).json({ success: true, message: "Image saved as a private draft.", data: asset });
     } catch (error) {
-      await unlink(filePath).catch(() => undefined);
-      console.error("Media upload error:", error);
-      res.status(500).json({ success: false, message: "Unable to save media upload." });
+      // 23505 = unique violation: this image was already registered.
+      const code = (error as { code?: string; cause?: { code?: string } })?.code
+        ?? (error as { cause?: { code?: string } })?.cause?.code;
+      if (code === "23505") {
+        res.status(409).json({ success: false, message: "That image has already been added." });
+        return;
+      }
+      console.error("Media register error:", error);
+      res.status(500).json({ success: false, message: "Unable to save media." });
     }
   }
 );

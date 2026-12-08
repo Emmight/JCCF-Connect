@@ -378,7 +378,7 @@ export default function AdminMediaPage() {
         fileSize: cloudinaryResult.bytes ?? file.size,
       };
 
-      await apiRequest("/media/upload", {
+      await apiRequest("/media/cloudinary", {
         method: "POST",
         token,
         headers: { "Content-Type": "application/json" },
